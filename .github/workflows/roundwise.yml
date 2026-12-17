@@ -1,1 +1,16 @@
+name: Roundwise notification test
 
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test notification
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          curl --fail-with-body \
+            -d "Roundwise connection test" \
+            "https://ntfy.sh/$NTFY_TOPIC"
