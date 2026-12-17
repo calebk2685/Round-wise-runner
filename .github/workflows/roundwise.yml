@@ -1,6 +1,9 @@
 name: Roundwise notification test
 
 on:
+  schedule:
+    - cron: "9,24,39,54 7-23 * * *"
+      timezone: "America/Chicago"
   workflow_dispatch:
 
 jobs:
@@ -12,5 +15,6 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |
           curl --fail-with-body \
-            -d "Roundwise connection test" \
+            -d "Roundwise scheduled connection test" \
             "https://ntfy.sh/$NTFY_TOPIC"
+    
