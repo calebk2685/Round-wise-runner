@@ -22,6 +22,35 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check private site authentication
+        env:
+          ROUNDWISE_SITE_TOKEN: ${{ secrets.ROUNDWISE_SITE_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, urllib.request, urllib.error, json
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          token = os.environ.get("ROUNDWISE_SITE_TOKEN", "").strip()
+          if not token:
+              raise SystemExit("Site token missing")
+          ok = True
+          for path in ("/data?after=1797545190", "/account"):
+              req = urllib.request.Request("https://roundwise-lab.cosmicbuddy4096.chatgpt.site" + path, headers={"OAI-Sites-Authorization": "Bearer " + token, "Accept": "application/json"})
+              try:
+                  with opener.open(req, timeout=35) as response:
+                      print(f"{path}: HTTP {response.status}", flush=True)
+                      json.load(response)
+              except urllib.error.HTTPError as exc:
+                  print(f"{path}: HTTP {exc.code}", flush=True)
+                  ok = False
+              except Exception as exc:
+                  print(f"{path}: {type(exc).__name__}", flush=True)
+                  ok = False
+          raise SystemExit(0 if ok else 1)
+          PY
+
       - name: Run paper research
         env:
           ROUNDWISE_SITE_TOKEN: ${{ secrets.ROUNDWISE_SITE_TOKEN }}
