@@ -2,7 +2,7 @@ name: Roundwise Paper Research
 
 on:
   schedule:
-    - cron: "9,24,39,54 7-23 * * *"
+    - cron: "6,21,36,51 7-23 * * *"
       timezone: "America/Chicago"
   workflow_dispatch:
 
