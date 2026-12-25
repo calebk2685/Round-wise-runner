@@ -1,0 +1,42 @@
+name: Roundwise | Five-asset connectivity check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/roundwise-kalshi-connectivity.yml'
+permissions:
+  contents: read
+jobs:
+  connection-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check response availability only
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse
+          from concurrent.futures import ThreadPoolExecutor
+          assets = ['BTC','SOL','ETH','XRP','DOGE']
+          def probe(asset):
+              q=urllib.parse.urlencode({'series_ticker':'KX'+asset+'15M','status':'open','limit':1})
+              url='https://api.elections.kalshi.com/trade-api/v2/markets?'+q
+              try:
+                  req=urllib.request.Request(url,headers={'Accept':'application/json','User-Agent':'Roundwise-connectivity-check'})
+                  with urllib.request.urlopen(req,timeout=10) as response:
+                      data=json.load(response)
+                  markets=data.get('markets')
+                  if not isinstance(markets,list): return asset,'Unexpected response'
+                  if not markets: return asset,'Response received; no open market'
+                  required={'yes_bid_dollars','yes_ask_dollars','close_time'}
+                  return asset,'Response and fields present; freshness unverified' if required <= markets[0].keys() else 'Response received; quote schema incomplete'
+              except Exception as exc:
+                  return asset,'Request failed: '+type(exc).__name__
+          with ThreadPoolExecutor(max_workers=5) as pool:
+              rows=list(pool.map(probe,assets))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('# Roundwise — connectivity diagnostic\n\n| Asset | Response status |\n|---|---|\n')
+              for asset,status in rows: f.write(f'| {asset} | {status} |\n')
+              f.write('\nOne-time diagnostic only; no quotes logged or retained, no schedule, no simulation or orders. A successful response does not establish freshness or authorize ongoing collection.\n')
+          for asset,status in rows: print(asset,status)
+          PY
