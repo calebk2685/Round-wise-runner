@@ -1,0 +1,62 @@
+name: Roundwise public market archive
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    paths:
+      - '.github/workflows/roundwise-public-data.yml'
+permissions:
+  contents: read
+concurrency:
+  group: roundwise-public-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Collect public spot snapshots
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import csv, datetime, json, math, os, time, urllib.request
+          from concurrent.futures import ThreadPoolExecutor
+          assets = ['BTC','SOL','ETH','XRP','DOGE']
+          def collect(asset):
+              for attempt in range(3):
+                  try:
+                      url = 'https://api.exchange.coinbase.com/products/'+asset+'-USD/ticker'
+                      req=urllib.request.Request(url,headers={'User-Agent':'Roundwise-Public-Archive/1.0','Accept':'application/json'})
+                      with urllib.request.urlopen(req, timeout=10) as r:
+                          d=json.load(r)
+                      price=float(d['price'])
+                      source=datetime.datetime.fromisoformat(d['time'].replace('Z','+00:00'))
+                      now=datetime.datetime.now(datetime.timezone.utc)
+                      if not math.isfinite(price) or price <= 0: raise ValueError('invalid price')
+                      age=(now-source).total_seconds()
+                      if age < -5: raise ValueError('future timestamp')
+                      return [now.isoformat(),asset,source.isoformat(),price,round(age,2),'ok' if age<=120 else 'stale']
+                  except Exception:
+                      if attempt<2: time.sleep(2**attempt)
+              return [datetime.datetime.now(datetime.timezone.utc).isoformat(),asset,'','','','unavailable']
+          with ThreadPoolExecutor(max_workers=5) as pool:
+              rows=list(pool.map(collect,assets))
+          with open('public-market-snapshots.csv','w',newline='') as f:
+              w=csv.writer(f);w.writerow(['collected_utc','asset','source_utc','spot_usd','age_seconds','status']);w.writerows(rows)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('# Roundwise | Public data archive\n\n')
+              f.write('Hourly spot snapshots; no trade signals, orders, or private account data.\n\n')
+              f.write('| Asset | Spot USD | Source UTC | Feed quality |\n|---|---:|---|---|\n')
+              for r in rows: f.write(f'| {r[1]} | {r[3] or "—"} | {r[2] or "—"} | {r[5]} |\n')
+              f.write('\nMissing or stale data is flagged, not fabricated.\n')
+          if not any(r[5]=='ok' for r in rows): raise SystemExit('No fresh market observations')
+          PY
+      - name: Save snapshot archive
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roundwise-public-snapshots
+          path: public-market-snapshots.csv
+          retention-days: 30
+          if-no-files-found: warn
