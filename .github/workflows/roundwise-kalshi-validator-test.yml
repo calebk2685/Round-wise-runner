@@ -1,0 +1,22 @@
+name: Roundwise | Kalshi validator tests
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'kalshi_research_audit.py'
+      - '.github/workflows/roundwise-kalshi-validator-test.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run offline validation tests
+        run: python3 kalshi_research_audit.py --self-test
+      - name: Report test scope
+        run: |
+          echo '# Roundwise — offline validation' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Synthetic data only. No market data, live forecasts, or trades.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Checks: source, checkpoint, settlement, quote integrity, duplicates, Brier score.' >> "$GITHUB_STEP_SUMMARY"
