@@ -1,11 +1,6 @@
-name: Roundwise public market archive
+name: Roundwise | Legacy Coinbase archive (manual only)
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 * * * *'
-  push:
-    paths:
-      - '.github/workflows/roundwise-public-data.yml'
 permissions:
   contents: read
 concurrency:
